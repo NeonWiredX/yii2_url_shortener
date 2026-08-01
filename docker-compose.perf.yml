@@ -1,0 +1,12 @@
+# Оверлей для нагрузочного теста: приложение в prod-режиме.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.perf.yml up -d php
+#
+# В dev-режиме Yii поднимает модули debug и gii, а профайлер пишет отдельный файл
+# на каждый запрос. Под нагрузкой это доминирующая статья расходов, и мерить
+# производительность в таком виде бессмысленно.
+services:
+  php:
+    environment:
+      YII_ENV: prod
+      YII_DEBUG: 0

@@ -11,8 +11,17 @@ return [
     'password' => getenv('DB_PASSWORD') ?: 'app',
     'charset' => 'utf8mb4',
 
-    // Schema cache options (for production environment)
-    //'enableSchemaCache' => true,
-    //'schemaCacheDuration' => 60,
-    //'schemaCache' => 'cache',
+    // Постоянные соединения: без них каждый запрос заново проходит TCP-хендшейк
+    // и авторизацию в MySQL, а на 5000 rps это 5000 подключений в секунду.
+    // С пулом их ровно столько, сколько воркеров php-fpm.
+    'attributes' => [
+        PDO::ATTR_PERSISTENT => true,
+    ],
+
+    // Без кэша схемы ActiveRecord на каждый запрос заново спрашивает у MySQL
+    // структуру таблицы: вместо одного SELECT получается пять запросов.
+    // Схема меняется только миграциями, кэшировать её можно надолго.
+    'enableSchemaCache' => true,
+    'schemaCacheDuration' => 86400,
+    'schemaCache' => 'cache',
 ];

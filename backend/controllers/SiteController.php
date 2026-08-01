@@ -4,55 +4,15 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
-use Yii;
-use app\models\ContactForm;
-use app\models\LoginForm;
-use yii\captcha\CaptchaAction;
-use yii\filters\AccessControl;
-use yii\filters\VerbFilter;
-use yii\base\Security;
-use yii\mail\MailerInterface;
+use app\models\Link;
+use app\models\LinkCreateForm;
 use yii\web\Controller;
 use yii\web\ErrorAction;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 class SiteController extends Controller
 {
-    public function __construct(
-        $id,
-        $module,
-        private readonly MailerInterface $mailer,
-        private readonly Security $security,
-        $config = [],
-    ) {
-        parent::__construct($id, $module, $config);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function behaviors(): array
-    {
-        return [
-            'access' => [
-                'class' => AccessControl::class,
-                'only' => ['logout'],
-                'rules' => [
-                    [
-                        'actions' => ['logout'],
-                        'allow' => true,
-                        'roles' => ['@'],
-                    ],
-                ],
-            ],
-            'verbs' => [
-                'class' => VerbFilter::class,
-                'actions' => [
-                    'logout' => ['post'],
-                ],
-            ],
-        ];
-    }
 
     /**
      * {@inheritdoc}
@@ -63,93 +23,44 @@ class SiteController extends Controller
             'error' => [
                 'class' => ErrorAction::class,
             ],
-            'captcha' => [
-                'class' => CaptchaAction::class,
-                'fixedVerifyCode' => YII_ENV_TEST ? 'testme' : null,
-                'transparent' => true,
-            ],
         ];
     }
 
-    /**
-     * Displays homepage.
-     *
-     * @return string
-     */
     public function actionIndex(): string
     {
-        return $this->render('index');
-    }
+        $form = new LinkCreateForm();
+        $link = null;
 
-    /**
-     * Login action.
-     *
-     * @return Response|string
-     */
-    public function actionLogin(): Response|string
-    {
-        if (!Yii::$app->user->isGuest) {
-            return $this->goHome();
+        if ($this->request->isPost && $form->load($this->request->post())) {
+            $link = $form->createLink();
         }
 
-        $model = new LoginForm($this->security);
+        return $this->render('index', [
+            'form' => $form,
+            'link' => $link,
+        ]);
+    }
 
-        if ($model->load($this->request->post()) && $model->login()) {
-            return $this->goBack();
+
+    /**
+     * Разворачивает короткую ссылку в исходный адрес.
+     *
+     * Редирект намеренно 302, а не 301: постоянный браузер кэширует намертво,
+     * и повторные переходы до сервера уже не доходят — считать клики стало бы
+     * нечем. По той же причине явно запрещаем кэширование на прокси и CDN.
+     *
+     * @throws NotFoundHttpException если токена нет в базе
+     */
+    public function actionRouteLink(string $token): Response
+    {
+        $link = Link::findByToken($token);
+
+        if ($link === null) {
+            throw new NotFoundHttpException('Такой короткой ссылки не существует.');
         }
 
-        $model->password = '';
+        $this->response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
-        return $this->render('login', ['model' => $model]);
-    }
-
-    /**
-     * Logout action.
-     *
-     * @return Response
-     */
-    public function actionLogout(): Response
-    {
-        Yii::$app->user->logout();
-
-        return $this->goHome();
-    }
-
-    /**
-     * Displays contact page.
-     *
-     * @return Response|string
-     */
-    public function actionContact(): Response|string
-    {
-        $model = new ContactForm();
-
-        $contact = $model->load($this->request->post()) && $model->contact(
-            $this->mailer,
-            Yii::$app->params['adminEmail'],
-            Yii::$app->params['senderEmail'],
-            Yii::$app->params['senderName'],
-        );
-
-        if ($contact) {
-            Yii::$app->session->setFlash(
-                'success',
-                'Thank you for contacting us. We will respond to you as soon as possible.',
-            );
-
-            return $this->refresh();
-        }
-
-        return $this->render('contact', ['model' => $model]);
-    }
-
-    /**
-     * Displays about page.
-     *
-     * @return string
-     */
-    public function actionAbout(): string
-    {
-        return $this->render('about');
+        return $this->redirect($link->original_url);
     }
 }

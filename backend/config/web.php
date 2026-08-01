@@ -29,10 +29,6 @@ $config = [
         'cache' => [
             'class' => \yii\caching\FileCache::class,
         ],
-        'user' => [
-            'identityClass' => \app\models\User::class,
-            'enableAutoLogin' => true,
-        ],
         'errorHandler' => [
             'errorAction' => 'site/error',
         ],
@@ -47,14 +43,14 @@ $config = [
             ],
         ],
         'db' => $db,
-        /*
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                '/' => 'site/index',
+                '<token:[A-Za-z0-9_-]{5}>' => 'site/route-link',
             ],
         ],
-        */
     ],
     'params' => $params,
 ];
