@@ -1,0 +1,25 @@
+# Локальное окружение compose — в репо только .env.example
+.env
+.env.local
+docker-compose.override.yml
+
+# Дампы и логи, которые обычно кладут в корень при отладке
+*.log
+*.sql
+*.sql.gz
+/dumps/
+
+# IDE
+.idea/
+.vscode/
+nbproject/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Внутри backend/ действуют свои .gitignore:
+#   backend/.gitignore            — vendor, tests/_output и пр.
+#   backend/runtime/.gitignore    — кэш, логи, debug
+#   backend/web/assets/.gitignore — опубликованные ассеты
